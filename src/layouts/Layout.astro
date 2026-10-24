@@ -322,12 +322,10 @@ const bannerOffset =
 			}
 		}
 
-		/* Water waves animation - GPU 加速优化 */
+		/* Water waves animation - 仅保留 transform 关键帧动画，
+		   合成层由动画运行期间自动创建，移除常驻 will-change/translateZ/backface 提示 */
 		.waves > .parallax use {
 			animation: wave 25s cubic-bezier(0.5, 0.5, 0.45, 0.5) infinite;
-			transform: translateZ(0);
-			will-change: transform;
-			backface-visibility: hidden;
 		}
 		@keyframes wave {
 			0% {

@@ -98,8 +98,9 @@ body.wallpaper-transparent #navbar[data-transparent-mode="semifull"].scrolled {
   box-shadow: var(--nav-shadow);
   border-radius: var(--nav-radius);
 
-  /* 性能优化 */
-  will-change: background, backdrop-filter, box-shadow;
+  /* 性能优化：移除 will-change: background, backdrop-filter, box-shadow。
+     这三个属性都不具备合成收益：background/box-shadow 仍走重绘，
+     而 will-change 会让带 backdrop-filter 的导航栏永久持有背板图层无法释放。 */
   /* 收敛 transition:all 为非布局属性白名单（排除 width/height/top/left/margin/padding 等布局属性，
      避免其过渡逐帧触发全页 Layout 重排）。本文件在 mobile-navbar.css 之后导入，同特异性下此处声明实际生效 */
   transition:

@@ -326,7 +326,9 @@ body.wallpaper-transparent #toc-inner-wrapper:has(table-of-contents[data-loaded=
 .banner-image-slot-mobile,
 .banner-image-slot-desktop {
   overflow: hidden;
-  will-change: transform, opacity;
+  /* 性能优化：移除常驻 will-change/translateZ。
+     槽位的 Ken Burns 动画为 transform 关键帧，浏览器会在动画运行期间自动提层，
+     无需常驻提示；常驻提示会让层（及全屏尺寸纹理）永不释放。 */
 }
 
 .banner-image-slot-mobile img,
@@ -463,9 +465,10 @@ html.is-page-transitioning #header-waves {
    移动端图片优化
    ========================================================================== */
 @media (width < 1280px) {
-  /* 移动端 banner 加载动画优化 */
+  /* 移动端 banner 加载动画优化
+     与全局 .onload-animation 保持一致：用 backwards 让动画结束后回落到静态最终态并释放图层 */
   .onload-animation-fade-in {
-    animation: mobile-fade-in 0.8s ease-out forwards !important;
+    animation: mobile-fade-in 0.8s ease-out backwards !important;
   }
 }
 
@@ -490,15 +493,13 @@ html.is-page-transitioning #header-waves {
       transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94),
       opacity 0.3s ease-out;
     transform-origin: top center;
-    will-change: transform, opacity;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
+    /* 性能优化：移除常驻 will-change / backface-visibility / translateZ(0)。
+       隐藏/显示切换由 transform+opacity 的 transition 驱动，浏览器会在过渡期间
+       按需提升合成层，结束后自动释放，避免全屏 banner 层与其纹理常驻。 */
   }
 
   .mobile-hide-banner {
-    transform: translateY(-100%) translateZ(0) !important;
+    transform: translateY(-100%) !important;
     opacity: 0 !important;
     pointer-events: none !important;
     transition:
@@ -532,19 +533,13 @@ html.is-page-transitioning #header-waves {
    ========================================================================== */
 @media (width < 1280px) {
   .banner-container {
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
-    will-change: transform, opacity;
+    /* 性能优化：移除常驻 will-change / translateZ / backface-visibility。
+       该容器不承载常驻动画，保留 contain 即可隔离布局/绘制范围。 */
     contain: layout style paint;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
   }
 
   .banner-image-slot-mobile,
   .banner-image-slot-desktop {
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
-    will-change: transform, opacity;
     touch-action: pan-y;
     -webkit-touch-callout: none;
     -webkit-user-select: none;
@@ -569,6 +564,20 @@ html.is-page-transitioning #header-waves {
     user-drag: none;
     pointer-events: none;
   }
+}
+
+/* ==========================================================================
+   主内容 / 侧栏子树绘制隔离
+   ========================================================================== */
+/* 性能优化：为这两个不含 position: fixed 后代的叶子列增加绘制隔离，
+   使其内部元素不再因与外部合成层重叠而被逐个提升为合成层。
+   实测（/posts/video/ 桌面端）：常驻合成层 63 → 57~58，页面 scrollHeight 与
+   固定浮动控件的位置均不变。
+   注意：不要对 .absolute.w-full.z-30 应用 contain——其内部包含 fixed 的
+   FloatingControls，且 #main-grid 的 translateY 补偿超出该元素盒子，会被裁剪。 */
+#content-wrapper,
+.sidebar-content {
+  contain: paint;
 }
 
 /* ==========================================================================
@@ -773,8 +782,6 @@ html.is-page-transitioning #header-waves {
 .waves {
   overflow: visible;
   z-index: 5;
-  transform: translateZ(0);
-  will-change: transform;
   contain: none;
 }
 
@@ -782,8 +789,6 @@ html.is-page-transitioning #header-waves {
   width: 100%;
   height: 100%;
   display: block;
-  transform: translateZ(0);
-  backface-visibility: hidden;
 }
 
 /* 波浪与背景同步切换优化 */
@@ -972,11 +977,9 @@ html.is-page-transitioning #header-waves {
 .banner-page-overlay {
   align-items: center;
   justify-content: center;
-  will-change: opacity, transform, filter;
-}
-
-.banner-page-overlay .page-overlay-title {
-  will-change: opacity, transform, filter;
+  /* 性能优化：移除全屏容器与其标题上的常驻 will-change。
+     这些提示会让一个覆盖整屏、且首页通常为空的容器长期持有图层与滤镜渲染路径；
+     入场动画本身（opacity/transform）会在运行期间按需提层。 */
 }
 
 .banner-page-overlay .page-overlay-title.anim-in {
@@ -991,12 +994,10 @@ html.is-page-transitioning #header-waves {
   from {
     opacity: 0;
     transform: translateY(20px) scale(0.95);
-    filter: blur(6px);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
-    filter: blur(0);
   }
 }
 

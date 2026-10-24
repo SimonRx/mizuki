@@ -28,7 +28,9 @@
 #navbar > div {
   background: var(--card-bg);
   border-radius: var(--radius-large);
-  will-change: background, backdrop-filter, box-shadow;
+  /* 性能优化：移除 will-change: background, backdrop-filter, box-shadow。
+     background/box-shadow 无合成收益；backdrop-filter 的常驻提示会让导航栏
+     永久保留背板图层而无法释放（本文件后置的 wallpaper-navbar-transparent.css 同样已移除）。 */
   /* 收敛 transition:all 为非布局属性白名单：
      排除 width/height/top/left/margin/padding 等布局属性，避免其过渡逐帧触发全页 Layout 重排 */
   transition:
