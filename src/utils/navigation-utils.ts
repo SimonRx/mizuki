@@ -78,6 +78,85 @@ function fallbackNavigation(
 	}
 }
 
+let anchorAlignToken = 0;
+
+/**
+ * 平滑滚动结束后校正锚点落点。
+ *
+ * content-visibility 的占位高度会在长距离平滑滚动途中被逐步替换为真实高度，
+ * 使 scrollIntoView / scrollTo 在动画开始时计算的偏移不再准确。
+ * 滚动结束后按元素当前的实际位置重新对齐，避免标题被 sticky 导航栏遮挡。
+ */
+export function alignAnchorAfterScroll(
+	element: Element,
+	maxAttempts = 3,
+): void {
+	const token = ++anchorAlignToken;
+	const controller = new AbortController();
+	const cancel = () => {
+		anchorAlignToken++;
+		controller.abort();
+	};
+	// 用户主动滚动或按键时停止校正，避免抢夺滚动控制权
+	window.addEventListener("wheel", cancel, {
+		once: true,
+		passive: true,
+		signal: controller.signal,
+	});
+	window.addEventListener("touchstart", cancel, {
+		once: true,
+		passive: true,
+		signal: controller.signal,
+	});
+	window.addEventListener("keydown", cancel, {
+		once: true,
+		signal: controller.signal,
+	});
+
+	let attempts = 0;
+
+	const align = () => {
+		if (token !== anchorAlignToken) {
+			return;
+		}
+		if (!element.isConnected) {
+			controller.abort();
+			return;
+		}
+		const margin =
+			Number.parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
+		const delta = element.getBoundingClientRect().top - margin;
+		if (Math.abs(delta) <= 4 || attempts >= maxAttempts) {
+			controller.abort();
+			return;
+		}
+		attempts++;
+		window.scrollTo({ top: window.scrollY + delta, behavior: "smooth" });
+		waitForScrollEnd(align, token);
+	};
+
+	waitForScrollEnd(align, token);
+}
+
+function waitForScrollEnd(callback: () => void, token: number): void {
+	let fired = false;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const done = () => {
+		if (fired) {
+			return;
+		}
+		fired = true;
+		clearTimeout(timer);
+		window.removeEventListener("scrollend", done);
+		if (token === anchorAlignToken) {
+			callback();
+		}
+	};
+	// 不支持 scrollend 的浏览器退化为固定延时
+	window.addEventListener("scrollend", done, { once: true });
+	timer = setTimeout(done, 2500);
+}
+
 /**
  * 检查 Swup 是否已准备就绪
  */

@@ -4,6 +4,7 @@
  */
 
 import { pathsEqual, url } from "../../utils/url-utils";
+import { alignAnchorAfterScroll } from "../../utils/navigation-utils";
 import type { FancyboxHandler } from "../handlers/fancybox-handler";
 import type { ScrollHandler } from "../handlers/scroll-handler";
 import {
@@ -76,6 +77,7 @@ export class SwupHooksManager {
 			return;
 		}
 		this.registerScrollTopHook();
+		this.registerAnchorScrollHook();
 		this.registerLinkClickHook();
 		this.registerContentReplaceHook();
 		this.registerVisitStartHook();
@@ -140,6 +142,45 @@ export class SwupHooksManager {
 				return true;
 			},
 		);
+	}
+
+	/**
+	 * scroll:anchor 钩子
+	 * 保留 Swup 默认的锚点滚动，并在滚动结束后校正长距离滚动的落点漂移
+	 */
+	private registerAnchorScrollHook(): void {
+		const hooks = window.swup!.hooks as {
+			replace?: (
+				event: string,
+				handler: (
+					visit: VisitObject,
+					args: { hash: string; options?: ScrollIntoViewOptions },
+					defaultHandler: (
+						visit: VisitObject,
+						args: { hash: string; options?: ScrollIntoViewOptions },
+					) => boolean,
+				) => boolean,
+			) => void;
+		};
+
+		if (typeof hooks.replace !== "function") {
+			return;
+		}
+
+		hooks.replace("scroll:anchor", (visit, args, defaultHandler) => {
+			const handled = defaultHandler(visit, args);
+			if (!handled) {
+				return handled;
+			}
+			const id = decodeURIComponent(
+				String(args.hash || "").replace(/^#/, ""),
+			);
+			const element = document.getElementById(id);
+			if (element) {
+				alignAnchorAfterScroll(element);
+			}
+			return handled;
+		});
 	}
 
 	/**

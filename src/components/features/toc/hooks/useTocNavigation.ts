@@ -3,6 +3,7 @@
  * 处理标题提取、滚动导航等核心功能
  */
 
+import { alignAnchorAfterScroll } from "../../../../utils/navigation-utils";
 import type { HeadingData, TOCScrollOptions } from "../types/toc";
 
 /**
@@ -42,6 +43,7 @@ export function scrollToHeading(
 	const targetTop =
 		element.getBoundingClientRect().top + window.scrollY - offset;
 	window.scrollTo({ top: targetTop, behavior });
+	alignAnchorAfterScroll(element);
 }
 
 /**

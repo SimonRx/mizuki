@@ -3,6 +3,8 @@
  * 处理移动端目录的状态管理和交互逻辑
  */
 
+import { alignAnchorAfterScroll } from "../../../../utils/navigation-utils";
+
 export interface TOCItem {
 	id: string;
 	text: string;
@@ -130,6 +132,7 @@ export function scrollToHeading(id: string, offset = 80): void {
 			top: elementPosition,
 			behavior: "smooth",
 		});
+		alignAnchorAfterScroll(element);
 	}
 }
 

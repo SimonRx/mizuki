@@ -2,6 +2,7 @@
  * TOC 组件共享工具函数
  */
 
+import { alignAnchorAfterScroll } from "../../../../utils/navigation-utils";
 import type { HeadingData, TOCConfig, TOCItem } from "../types/toc";
 import { getKatakanaBadge } from "./japanese-katakana";
 
@@ -97,6 +98,7 @@ export function scrollToHeading(id: string, offset = 80): void {
 		top: targetTop,
 		behavior: "smooth",
 	});
+	alignAnchorAfterScroll(element);
 }
 
 /**
