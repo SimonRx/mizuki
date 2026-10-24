@@ -5,6 +5,7 @@ export interface Props {
 	deleteSpeed?: number;
 	pauseTime?: number;
 	class?: string;
+	enabled?: boolean;
 }
 
 const {
@@ -13,8 +14,15 @@ const {
 	deleteSpeed = 50,
 	pauseTime = 2000,
 	class: className = "",
+	enabled = true,
 } = Astro.props;
+const textList = Array.isArray(text) ? text : [text];
 const textData = Array.isArray(text) ? JSON.stringify(text) : text;
+// 用最长文案撑出稳定宽高：打字/删字全程容器尺寸不变，消除逐字重排与换行引发的布局偏移
+const longestText = textList.reduce(
+	(longest, current) => (current.length > longest.length ? current : longest),
+	"",
+);
 ---
 
 <span
@@ -22,7 +30,11 @@ const textData = Array.isArray(text) ? JSON.stringify(text) : text;
 	data-text={textData}
 	data-speed={speed}
 	data-delete-speed={deleteSpeed}
-	data-pause-time={pauseTime}></span>
+	data-pause-time={pauseTime}
+	data-typewriter-enabled={String(enabled)}>
+	<span class="typewriter-sizer" aria-hidden="true">{longestText || "\u00A0"}</span>
+	<span class="typewriter-live"></span>
+</span>
 
 <script>
 	class TypewriterEffect {
@@ -39,6 +51,11 @@ const textData = Array.isArray(text) ? JSON.stringify(text) : text;
 		// 不再使用 textContent/innerHTML 重建节点，避免逐字符写入产生 childList
 		// 结构性变更（进而让 body:has(...) 等选择器反复失效重算）
 		private textNode: Text | null = null;
+		// 休眠闸门：离屏或页面不可见时不推进打字，避免后台持续重排
+		private visible = true;
+		private observer: IntersectionObserver | null = null;
+		// 休眠期间的唤醒间隔（仅做状态复检，不写 DOM）
+		private static readonly IDLE_RECHECK_MS = 1000;
 
 		constructor(element: HTMLElement) {
 			this.element = element;
@@ -56,6 +73,9 @@ const textData = Array.isArray(text) ? JSON.stringify(text) : text;
 			this.deleteSpeed = parseInt(element.dataset.deleteSpeed || "50");
 			this.pauseTime = parseInt(element.dataset.pauseTime || "2000");
 
+			// 离屏时休眠（IntersectionObserver 只在可见性变化时回调，不产生滚动期布局读取）
+			this.observeVisibility();
+
 			// 如果有多条文本且未启用打字机效果，随机显示一条
 			if (this.texts.length > 1 && !this.isTypewriterEnabled()) {
 				this.showRandomText();
@@ -65,27 +85,29 @@ const textData = Array.isArray(text) ? JSON.stringify(text) : text;
 		}
 
 		private isTypewriterEnabled(): boolean {
-			// 检查是否有打字机相关的数据属性
-			return (
-				this.element.dataset.speed !== undefined ||
-				this.element.dataset.deleteSpeed !== undefined ||
-				this.element.dataset.pauseTime !== undefined
-			);
+			// 组件始终会输出 speed/deleteSpeed/pauseTime 三个 data 属性，
+			// 以它们是否存在来判定会恒为 true；改为读取显式的启用标记。
+			return this.element.dataset.typewriterEnabled !== "false";
 		}
 
 		// 确保元素内只挂载一个长期复用的文本节点；
-		// 正常情况下仅在首次写入时 appendChild 一次，之后永不重建
+		// 正常情况下仅在首次写入时 appendChild 一次，之后永不重建。
+		// 写入目标为 .typewriter-live（绝对定位的可见层），而非根元素——
+		// 根元素内还包含用于锁定尺寸的 .typewriter-sizer，不能被清空。
 		private ensureTextNode(): Text {
-			if (this.textNode && this.textNode.parentNode === this.element) {
+			const host =
+				this.element.querySelector<HTMLElement>(".typewriter-live") ??
+				this.element;
+			if (this.textNode && this.textNode.parentNode === host) {
 				return this.textNode;
 			}
 
 			const node = document.createTextNode("");
-			// 仅当元素内已有残留子节点时才清理，避免无谓的结构变更
-			if (this.element.firstChild) {
-				this.element.textContent = "";
+			// 仅当目标层已有残留子节点时才清理，避免无谓的结构变更
+			if (host.firstChild) {
+				host.textContent = "";
 			}
-			this.element.appendChild(node);
+			host.appendChild(node);
 			this.textNode = node;
 			return node;
 		}
@@ -123,6 +145,12 @@ const textData = Array.isArray(text) ? JSON.stringify(text) : text;
 		}
 
 		private type() {
+			// 休眠闸门：页面不可见或元素离屏时，只做低频状态复检，不推进字符、不写 DOM
+			if (document.hidden || !this.visible) {
+				this.schedule(TypewriterEffect.IDLE_RECHECK_MS);
+				return;
+			}
+
 			const currentText = this.getCurrentText();
 
 			if (this.isDeleting) {
@@ -130,37 +158,25 @@ const textData = Array.isArray(text) ? JSON.stringify(text) : text;
 				if (this.currentIndex > 0) {
 					this.currentIndex--;
 					this.renderCurrent(currentText);
-					this.timeoutId = window.setTimeout(
-						() => this.type(),
-						this.deleteSpeed,
-					);
+					this.schedule(this.deleteSpeed);
 				} else {
 					// 删除完成，切换到下一条文本
 					this.isDeleting = false;
 					this.currentTextIndex =
 						(this.currentTextIndex + 1) % this.texts.length;
-					this.timeoutId = window.setTimeout(
-						() => this.type(),
-						this.speed,
-					);
+					this.schedule(this.speed);
 				}
 			} else {
 				// 添加字符
 				if (this.currentIndex < currentText.length) {
 					this.currentIndex++;
 					this.renderCurrent(currentText);
-					this.timeoutId = window.setTimeout(
-						() => this.type(),
-						this.speed,
-					);
+					this.schedule(this.speed);
 				} else {
 					// 打字完成，暂停后开始删除（如果有多条文本）
 					if (this.texts.length > 1) {
 						this.isDeleting = true;
-						this.timeoutId = window.setTimeout(
-							() => this.type(),
-							this.pauseTime,
-						);
+						this.schedule(this.pauseTime);
 					} else if (this.texts.length === 1 && this.texts[0] === "") {
 						// 单条空文本：写入占位（同样走持久文本节点），用不间断空格保持布局
 						this.renderCurrent(currentText);
@@ -169,10 +185,39 @@ const textData = Array.isArray(text) ? JSON.stringify(text) : text;
 			}
 		}
 
+		private schedule(delay: number) {
+			this.timeoutId = window.setTimeout(() => {
+				this.timeoutId = null;
+				this.type();
+			}, delay);
+		}
+
+		// 离屏检测：IntersectionObserver 仅在可见性变化时回调，滚动期间没有布局读取
+		private observeVisibility() {
+			if (typeof IntersectionObserver === "undefined") {
+				return;
+			}
+			this.observer = new IntersectionObserver((entries) => {
+				const entry = entries[0];
+				if (!entry) {
+					return;
+				}
+				this.visible = entry.isIntersecting;
+				// 重新进入视口且当前处于休眠时立即恢复，无需等待下一次复检
+				if (this.visible && this.timeoutId === null) {
+					this.type();
+				}
+			});
+			this.observer.observe(this.element);
+		}
+
 		public destroy() {
 			if (this.timeoutId) {
 				clearTimeout(this.timeoutId);
+				this.timeoutId = null;
 			}
+			this.observer?.disconnect();
+			this.observer = null;
 		}
 	}
 
@@ -212,14 +257,23 @@ const textData = Array.isArray(text) ? JSON.stringify(text) : text;
 <style>
 	.typewriter {
 		position: relative;
-		min-height: 1.5em; /* 确保即使没有文字也保持最小高度 */
 		display: inline-block;
 		vertical-align: baseline;
+		max-width: 100%;
+		/* 尺寸由 sizer 锁定：打字/删字只改动内部文本节点，布局与样式影响不外溢 */
+		contain: layout style;
 	}
 
-	/*
-	 * 原 `.typewriter:empty::before` 占位规则已移除：持久文本节点会让元素不再处于 :empty
-	 * 状态，空文本的占位宽度改由脚本写入的 nbsp 文本节点保证（见 setText），
-	 * 高度由上面的 min-height: 1.5em 保证，因此无需再依赖 :empty 伪类。
-	 */
+	/* 用最长文案预先占位：不可见但参与布局，使宽高在打字全程保持不变 */
+	.typewriter-sizer {
+		visibility: hidden;
+	}
+
+	/* 可见文字层：绝对定位在 sizer 撑出的固定盒内，内容变化不改变盒尺寸；
+	   align-content 仅在预留盒高于实际文案时把行盒垂直居中（不支持时为顶部对齐，不产生位移） */
+	.typewriter-live {
+		position: absolute;
+		inset: 0;
+		align-content: center;
+	}
 </style>

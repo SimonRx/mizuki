@@ -4,4 +4,5 @@ export interface TypewriterTextProps {
 	deleteSpeed?: number;
 	pauseTime?: number;
 	class?: string;
+	enabled?: boolean;
 }
