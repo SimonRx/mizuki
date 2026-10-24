@@ -84,7 +84,7 @@ const {
 		return savedLayout || defaultPostListLayout;
 	}
 
-	function syncMainContentPosition(mode) {
+	function syncMainContentPosition(mode, viewportWidth) {
 		const mainContent = document.querySelector(
 			".absolute.w-full.z-30.pointer-events-none",
 		);
@@ -93,7 +93,8 @@ const {
 			return;
 		}
 
-		const isMobile = window.innerWidth < 1280;
+		// 视口宽度由调用方在写入 DOM 之前读取并传入，避免此处读取触发强制同步布局
+		const isMobile = viewportWidth < 1280;
 		const isHomePage =
 			window.location.pathname === "/" || window.location.pathname === "";
 
@@ -196,6 +197,8 @@ const {
 	(function () {
 		const wallpaperMode =
 			wallpaperEnabled ? (localStorage.getItem("wallpaperMode") || defaultWallpaperMode) : defaultWallpaperMode;
+		// 性能优化：在写 body 类之前读取视口宽度，供后续布局同步直接使用
+		const initialViewportWidth = window.innerWidth;
 		const body = document.body;
 		applyWallpaperVisualSettings(wallpaperMode);
 
@@ -235,7 +238,7 @@ const {
 				".absolute.w-full.z-30.pointer-events-none",
 			);
 			if (mainContent) {
-				syncMainContentPosition(wallpaperMode);
+				syncMainContentPosition(wallpaperMode, initialViewportWidth);
 			}
 
 			// 立即应用布局模式，避免闪烁
@@ -295,6 +298,13 @@ const {
 		const wallpaperMode =
 			wallpaperEnabled ? (localStorage.getItem("wallpaperMode") || defaultWallpaperMode) : defaultWallpaperMode;
 
+		// 性能优化：把所有几何尺寸读取前置到函数入口，且必须发生在任何 DOM 写入之前。
+		// 其后的 syncMainContentPosition / body.classList / style 写入会改变 body 与主容器的类，
+		// 若在写入之后再读 scrollTop，浏览器必须同步完成整棵文档的样式重算与布局（Forced Reflow）。
+		const initialScrollTop = document.documentElement.scrollTop;
+		const viewportHeight = window.innerHeight;
+		const viewportWidth = window.innerWidth;
+
 		// 同步波浪状态：配置 enable 优先，其次 localStorage
 		if (!wavesEnabled) {
 			document.documentElement.setAttribute("data-waves-enabled", "false");
@@ -330,7 +340,7 @@ const {
 		const tocWrapper = document.getElementById("toc-wrapper");
 
 		applyWallpaperVisualSettings(wallpaperMode);
-		syncMainContentPosition(wallpaperMode);
+		syncMainContentPosition(wallpaperMode, viewportWidth);
 
 		switch (wallpaperMode) {
 			case "banner":
@@ -343,10 +353,8 @@ const {
 				}
 				// 恢复 TOC 在 banner 模式下的隐藏状态，让滚动逻辑接管
 				if (tocWrapper) {
-					const scrollTop = document.documentElement.scrollTop;
-					const bannerHeight =
-						window.innerHeight * (BANNER_HEIGHT / 100);
-					if (scrollTop <= bannerHeight) {
+					const bannerHeight = viewportHeight * (BANNER_HEIGHT / 100);
+					if (initialScrollTop <= bannerHeight) {
 						tocWrapper.classList.add("toc-hide");
 					}
 				}
@@ -386,10 +394,8 @@ const {
 					fullscreenWallpaper.style.display = "none";
 				}
 				if (tocWrapper) {
-					const scrollTop = document.documentElement.scrollTop;
-					const bannerHeight =
-						window.innerHeight * (BANNER_HEIGHT_FULLSCREEN / 100);
-					if (scrollTop <= bannerHeight) {
+					const bannerHeight = viewportHeight * (BANNER_HEIGHT_FULLSCREEN / 100);
+					if (initialScrollTop <= bannerHeight) {
 						tocWrapper.classList.add("toc-hide");
 					}
 				}
