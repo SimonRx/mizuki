@@ -239,16 +239,5 @@ html.is-entering .transition-main {
   }
 }
 
-/* 性能优化 */
-.animate-gpu {
-  will-change: transform, opacity;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  transform: translateZ(0);
-  -webkit-transform: translateZ(0);
-}
-
-/* 动画完成后清理 */
-.animation-complete {
-  will-change: auto;
-}
+/* 注：原 `.animate-gpu`（常驻 will-change/translateZ）与 `.animation-complete`（will-change:auto）
+   已删除——两者在全仓均无调用方，属死代码，保留只会诱导后续误用常驻硬件加速提示。 */

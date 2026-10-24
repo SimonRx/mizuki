@@ -25,7 +25,6 @@ const initialLayoutClass = defaultLayout === "grid" ? "grid-mode" : "list-mode";
 		page.data.map((entry, index) => (
 			<PostCard
 				entry={entry}
-				class:list="onload-animation"
 				style={`--i: ${index}; --interval: 50ms;`}
 			/>
 		))
@@ -33,6 +32,25 @@ const initialLayoutClass = defaultLayout === "grid" ? "grid-mode" : "list-mode";
 </div>
 
 <script>
+	// 入场动画结束后主动摘除动画对象，确保合成层被真正释放。
+	// 背景：卡片由 `#post-list-container > *` 的动画驱动；即便已改为 backwards，
+	// 在动画被复用/重排等边界场景下浏览器仍可能保留动画对象与图层。
+	// 仅匹配文章卡片，避免误伤 banner-kb、orb 等持续性动画。
+	// window 级幂等标记：Swup 切页若重复执行本脚本也不会重复注册监听。
+	if (!(window as any).__entryAnimCleanupBound) {
+		(window as any).__entryAnimCleanupBound = true;
+		document.addEventListener(
+			"animationend",
+			(event) => {
+				const target = event.target as HTMLElement | null;
+				if (target?.matches?.("#post-list-container > *")) {
+					target.style.animation = "none";
+				}
+			},
+			{ passive: true },
+		);
+	}
+
 	function initLayout() {
 		requestAnimationFrame(() => {
 			const postListContainer = document.getElementById(
@@ -205,9 +223,15 @@ const initialLayoutClass = defaultLayout === "grid" ? "grid-mode" : "list-mode";
 	}
 
 	#post-list-container > :global(*) {
-		transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-		opacity: 0;
-		animation: fadeInSlide 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+		/* 元素默认即最终态（opacity:1 / transform:none）。
+		   性能优化：用 backwards 替代 forwards——forwards 会让动画结束后仍保持填充态，
+		   合成器持续保留卡片图层（并连坐内部带 transition 的子元素）；
+		   backwards 播完自动回落到静态最终态，配合脚本的 animationend 清理可确保撤销图层。
+		   transition 收敛为合成属性白名单，避免布局属性被过渡。 */
+		transition:
+			opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+			transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+		animation: fadeInSlide 0.4s cubic-bezier(0.4, 0, 0.2, 1) backwards;
 		animation-delay: calc(
 			var(--content-delay) + var(--i) * var(--interval)
 		);

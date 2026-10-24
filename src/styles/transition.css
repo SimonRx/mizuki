@@ -80,15 +80,16 @@ html.is-animating .transition-swup-fade {
   }
 }
 
-/* 页面加载动画 */
+/* 页面加载动画
+   性能优化：元素默认即最终态（opacity:1 / transform:none），动画使用 backwards 而非 forwards。
+   forwards 会让动画结束后仍保持填充态，合成器持续保留该元素的图层（首页 30 个元素常驻成层）；
+   backwards 只在动画播放前/播放中生效，播完自动回落到静态最终态，图层随即可被回收。 */
 .onload-animation {
-  opacity: 0;
-  animation: fade-in-up var(--transition-duration) ease-out forwards;
+  animation: fade-in-up var(--transition-duration) ease-out backwards;
 }
 
 .onload-animation-fade-in {
-  opacity: 0;
-  animation: fade-in var(--transition-duration) ease-in forwards;
+  animation: fade-in var(--transition-duration) ease-in backwards;
 }
 
 /* 渐进式动画延迟 */
@@ -144,13 +145,8 @@ html.is-animating .transition-swup-fade {
   transform: translateX(0);
 }
 
-/* GPU 加速优化 - 用于 wave 等重型动画 */
-.gpu-accelerated {
-  transform: translateZ(0);
-  will-change: transform;
-  backface-visibility: hidden;
-  isolation: isolate;
-}
+/* 注：原 `.gpu-accelerated`（translateZ + will-change + backface）已删除——
+   该 class 在全仓无任何调用方，属死代码。 */
 
 /* View Transitions API - 主题切换动画 */
 ::view-transition-old(root) {

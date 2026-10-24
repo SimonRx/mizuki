@@ -338,7 +338,9 @@ onDestroy(() => {
 			bottom: 0.75rem;
 			transform-origin: bottom right;
 			pointer-events: auto;
-			will-change: transform, opacity;
+			/* 性能优化：移除常驻 will-change。
+			   弹性进出场动画（orbElasticIn/Out）运行期间会自动提层，结束后自动释放，
+			   常驻提示会让该容器永久占一个合成层。 */
 		}
 
 		.orb-player-container {
