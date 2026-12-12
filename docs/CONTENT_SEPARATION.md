@@ -5,8 +5,8 @@
 ## 📖 目录
 
 - [快速开始](#-快速开始)
-- [ENABLE_CONTENT_SYNC 控制开关](#-enable_content_sync-控制开关)
-- [配置方式](#-配置方式)
+- [ENABLE_CONTENT_SYNC 控制开关](#️-enable_content_sync-控制开关)
+- [配置方式](#️-配置方式)
 - [配置覆盖 (overrides)](#-配置覆盖-overrides)
 - [私有仓库](#-私有仓库配置)
 - [CI/CD 部署](#-cicd-部署)
@@ -379,7 +379,7 @@ on:
 
 详细步骤请查看:
 - **[自动构建触发快速参考](./AUTO_BUILD_TRIGGER.md)** - 最简洁的配置指南 ⭐
-- **[部署文档 - 完整说明](./DEPLOYMENT.md#内容仓库更新触发构建)** - 包含多种方案
+- **[部署文档 - 完整说明](./DEPLOYMENT.md#-内容仓库更新触发构建)** - 包含多种方案
 - **[内容仓库配置指南](../Mizuki-Content/.github/workflows/README.md)** - 工作流详细说明
 
 ---

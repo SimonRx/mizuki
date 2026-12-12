@@ -8,7 +8,7 @@
 - [GitHub Pages 部署](#-github-pages-部署)
 - [Vercel 部署](#-vercel-部署)
 - [Netlify 部署](#-netlify-部署)
-- [Cloudflare Pages 部署](#-cloudflare-pages-部署)
+- [Cloudflare Pages 部署](#️-cloudflare-pages-部署)
 - [故障排查](#-故障排查)
 
 ---

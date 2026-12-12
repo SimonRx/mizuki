@@ -57,7 +57,7 @@
 ### 🔍 コンテンツと検索
 
 - [x] [Pagefind](https://pagefind.app/)ベースの高度な検索機能
-- [x] 構文強調表示付きの[Markdown と MDX の拡張機能](#-markdown拡張機能)
+- [x] 構文強調表示付きの[Markdown と MDX の拡張機能](#-コンテンツの執筆)
 - [x] 自動スクロール機能付きのインタラクティブな目次
 - [x] 記事ページと同じ Markdown/MDX パイプラインを使った全文 RSS/Atom フィード
 - [x] 読書時間の推定

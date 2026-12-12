@@ -57,7 +57,7 @@
 ### 🔍 內容與搜尋
 
 - [x] 基於 [Pagefind](https://pagefind.app/) 的高級搜尋功能
-- [x] [Markdown 和 MDX 擴展](#-markdown-擴展語法)，支援語法高亮
+- [x] [Markdown 和 MDX 擴展](#-內容編寫)，支援語法高亮
 - [x] 互動式目錄，支援自動滾動
 - [x] RSS 和 Atom 全文訂閱，複用文章頁面的 Markdown/MDX 管線
 - [x] 閱讀時間估算
